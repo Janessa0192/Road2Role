@@ -78,7 +78,7 @@ const config = {
   adminPassword: process.env.ADMIN_PASSWORD || 'Admin@12345',
 
   // Paths
-  frontendDir: path.join(repoRoot, 'frontend'),
+  frontendDir: path.join(repoRoot, 'frontend', 'dist'),
   publicDir: path.join(repoRoot, 'public'),
   roadmapsDataDir: path.join(repoRoot, 'src', 'data', 'roadmaps'),
 };
