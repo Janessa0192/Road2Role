@@ -1,6 +1,6 @@
 import AuthForm from '../../components/AuthForm/AuthForm.jsx';
 import usePageStyles from '../../hooks/usePageStyles.js';
-import signinCss from "../../../pages/Register/signin.css?inline";
+import signinCss from "../Register/signup.css?inline";
 
 // The old login.html loaded signin.css (the register page did not).
 const STYLES = [signinCss];
