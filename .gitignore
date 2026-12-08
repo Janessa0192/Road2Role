@@ -1,1 +1,18 @@
+# Environment variables
 **/.env
+.env
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build files
+dist/
+**/dist/
+
+# SQLite temporary files
+*.db-shm
+*.db-wal
+
+# Logs
+*.log

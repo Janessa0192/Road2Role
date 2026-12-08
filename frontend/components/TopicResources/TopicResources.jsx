@@ -35,7 +35,7 @@ export function orderTopics(layout) {
 }
 
 /** The opened body of a topic card: overview (server-rendered HTML), free resources, quizzes. */
-function TopicBody({ topic, roadmapSlug, user }) {
+export function TopicBody({ topic, roadmapSlug, user }) {
   const resources = topic.resources || [];
   const generatedOnly = resources.length > 0 && resources.every((r) => r.generated);
 

@@ -5,7 +5,9 @@ import { useAuth } from '../../AuthContext/AuthContext.jsx';
 import { showError } from '../../utils/errors.js';
 import usePageStyles from '../../hooks/usePageStyles.js';
 import RoadmapViewer from '../../components/RoadmapViewer/RoadmapViewer.jsx';
-import TopicResources, { orderTopics } from '../../components/TopicResources/TopicResources.jsx';
+import { orderTopics } from '../../components/TopicResources/TopicResources.jsx';
+import TopicSidePanel from '../../components/TopicSidePanel/TopicSidePanel.jsx';
+import TopicResourcesModal from '../../components/TopicSidePanel/TopicResourcesModal.jsx';
 import VoiceTeacher from '../../components/VoiceTeacher/VoiceTeacher.jsx';
 import RoadmapQuiz from '../../components/TopicQuiz/RoadmapQuiz.jsx';
 import viewerCss from "../../../components/roadmap-viewer.css?inline";
@@ -67,6 +69,8 @@ function RoadmapContent({ slug }) {
   const [progressError, setProgressError] = useState('');
 
   const [selectedKey, setSelectedKey] = useState(null);
+  const [panelKey, setPanelKey] = useState(null); // topic shown in the small summary box
+  const [resourcesKey, setResourcesKey] = useState(null); // topic whose resources popup is open
   const [openRequest, setOpenRequest] = useState(null); // { key, n }
   const openCounter = useRef(0);
 
@@ -173,6 +177,7 @@ function RoadmapContent({ slug }) {
     if (!m) return undefined;
     const key = decodeURIComponent(m[1]);
     setSelectedKey(key);
+    setResourcesKey(key);
     const timer = setTimeout(() => setOpenRequest({ key, n: ++openCounter.current }), 300);
     return () => clearTimeout(timer);
   }, [layout, progressLoaded]);
@@ -188,11 +193,31 @@ function RoadmapContent({ slug }) {
     }
   }
 
+  // click on a box -> small animated panel (summary + "Open resources")
   function handleSelect(key) {
     setSelectedKey(key);
-    setOpenRequest({ key, n: ++openCounter.current }); // click -> jump to this topic's resources below
+    setPanelKey(key);
+    setResourcesKey(null);
     window.history.replaceState(null, '', `#topic=${enc(key)}`);
   }
+
+  // "Open resources" in the panel -> this topic's resources open right here in a popup (no scrolling)
+  function handleGoToResources() {
+    if (!panelKey) return;
+    setResourcesKey(panelKey);
+    setOpenRequest({ key: panelKey, n: ++openCounter.current }); // the voice teacher follows the topic
+    setPanelKey(null);
+  }
+
+  const panelTopic = useMemo(
+    () => (layout && panelKey ? layout.topics.find((t) => t.key === panelKey) || null : null),
+    [layout, panelKey],
+  );
+
+  const resourcesTopic = useMemo(
+    () => (layout && resourcesKey ? layout.topics.find((t) => t.key === resourcesKey) || null : null),
+    [layout, resourcesKey],
+  );
 
   function handleNeedLogin() {
     setLoginToast(true);
@@ -262,7 +287,7 @@ function RoadmapContent({ slug }) {
         <p className="hint" style={{ color: 'var(--muted)', fontSize: '0.85rem', margin: '0.5rem 0 0' }}>
           {progressReady &&
             (user ? (
-              'Hover a topic in the roadmap and press the check to mark it as completed.'
+              'Click a topic in the roadmap for a quick summary and its resources. Hover a topic and press the check to mark it as completed.'
             ) : (
               <>
                 <Link to="/login">Sign in</Link> to track your progress.
@@ -319,19 +344,16 @@ function RoadmapContent({ slug }) {
         </section>
       )}
 
-      {/* Resources for the topic you click in the roadmap. Progress is NOT tracked here. */}
-      {layout && progressLoaded && (
-        <section className="res-section" aria-labelledby="res-title">
-          <h2 id="res-title">Topics &amp; resources</h2>
-          <p className="res-hint">
-            Click any box in the roadmap above to jump to its resources here. Hover a box and press the check to mark it as
-            completed.
-          </p>
-          <div className="res-list">
-            <TopicResources layout={layout} doneKeys={doneKeys} roadmapSlug={slug} user={user} openRequest={openRequest} />
-          </div>
-        </section>
-      )}
+      <TopicSidePanel topic={panelTopic} onClose={() => setPanelKey(null)} onGoToResources={handleGoToResources} />
+
+      {/* Resources of the clicked topic open in a popup; there is no resources list under the roadmap any more. */}
+      <TopicResourcesModal
+        topic={resourcesTopic}
+        roadmapSlug={slug}
+        user={user}
+        done={resourcesTopic ? doneKeys.has(resourcesTopic.key) : false}
+        onClose={() => setResourcesKey(null)}
+      />
 
       {/* Fallback for roadmaps without an interactive diagram */}
       {layoutChecked && !layout && fallbackTopics.length > 0 && (
