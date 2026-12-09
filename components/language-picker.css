@@ -1,0 +1,34 @@
+/* Language picker (frontend/components/VoiceTeacher/LanguagePicker.jsx): a sliding "pill" selector
+   with a big script glyph for each language, used instead of a plain dropdown. */
+.lp { position: relative; display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 0; width: 100%; box-sizing: border-box; padding: 5px; border: 1px solid var(--border); border-radius: 18px; background: var(--bg-soft, var(--surface-2)); }
+.lp-thumb {
+  position: absolute; top: 5px; bottom: 5px; left: 5px; z-index: 0; border-radius: 14px;
+  width: calc((100% - 10px) / var(--n, 3)); transform: translateX(calc(var(--i, 0) * 100%));
+  background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 58%, #38bdf8));
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 34%, transparent);
+  transition: transform .42s cubic-bezier(.3, 1.35, .45, 1);
+}
+.lp-opt {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center; gap: .6rem;
+  min-width: 0; padding: .6rem .7rem; border: 0; border-radius: 14px; background: transparent; color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; transition: color .25s;
+}
+.lp-glyph {
+  flex: none; display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 12px;
+  font-size: 1.25rem; font-weight: 800; line-height: 1; background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent-strong); transition: background .25s, color .25s, transform .35s cubic-bezier(.3, 1.6, .5, 1);
+}
+.lp-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.lp-name { font-size: .92rem; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lp-hint { margin-top: .15rem; font-size: .7rem; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: color .25s; }
+.lp-opt:hover:not(.on) .lp-glyph { transform: translateY(-2px) rotate(-6deg); }
+.lp-opt.on { color: #fff; }
+.lp-opt.on .lp-glyph { background: rgba(255, 255, 255, .22); color: #fff; transform: scale(1.06); }
+.lp-opt.on .lp-hint { color: rgba(255, 255, 255, .85); }
+.lp-opt:focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; }
+@media (max-width: 640px) {
+  .lp-hint { display: none; }
+  .lp-opt { flex-direction: column; gap: .3rem; padding: .5rem .3rem; text-align: center; }
+  .lp-name { font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) { .lp-thumb, .lp-glyph, .lp-opt { transition: none; } }

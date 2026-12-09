@@ -192,6 +192,166 @@
   .vt-chat li { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
+<<<<<<< HEAD
   .vt-title::before, .vt-pill.live::before, .vt-mic.on, .vt-done { animation: none; }
   .vt-btn, .vt-mic { transition: none; }
 }
+=======
+  .vt-pill.live, .vt-mic.on { animation: none; }
+}
+
+
+/* ---------- Voice teacher card: polish ---------- */
+.vt-card {
+  border-radius: 18px;
+  background: linear-gradient(150deg, var(--surface) 0%, color-mix(in srgb, var(--accent-soft) 38%, var(--surface)) 100%);
+  box-shadow: 0 14px 40px rgba(30, 45, 90, .08);
+}
+.vt-title { font-size: 1.4rem; letter-spacing: -.02em; }
+.vt-sub { max-width: 52ch; line-height: 1.55; }
+.vt-row {
+  margin-bottom: 1.1rem; padding: .9rem 1rem; border: 1px solid var(--border); border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface));
+}
+.vt-field select { min-height: 2.45rem; border-radius: 10px; }
+.vt-field select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* launcher cards: robot teacher + interview practice */
+.vt-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+.vt-action {
+  display: flex; align-items: center; gap: .85rem; width: 100%; box-sizing: border-box; padding: .95rem 1.05rem;
+  border: 1.5px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text);
+  font: inherit; text-align: left; cursor: pointer; box-shadow: var(--shadow-sm);
+  transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, border-color .2s, background .2s;
+}
+.vt-action:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(30, 45, 90, .14); border-color: var(--accent); }
+.vt-action:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.vt-action-icon {
+  flex: none; display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 14px;
+  font-size: 1.45rem; background: var(--accent-soft);
+}
+.vt-action-body { display: flex; flex-direction: column; gap: .2rem; min-width: 0; flex: 1; }
+.vt-action-body strong { font-size: .98rem; line-height: 1.25; }
+.vt-action-body small { font-size: .8rem; line-height: 1.4; color: var(--muted); }
+.vt-action-arrow { flex: none; font-size: 1.15rem; color: var(--accent-strong); transition: transform .2s; }
+.vt-action:hover .vt-action-arrow { transform: translateX(4px); }
+.vt-action-teacher { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 62%, #38bdf8)); }
+.vt-action-teacher:hover { border-color: transparent; filter: brightness(1.06); }
+.vt-action-teacher .vt-action-icon { background: rgba(255, 255, 255, .2); }
+.vt-action-teacher .vt-action-body small, .vt-action-teacher .vt-action-arrow { color: rgba(255, 255, 255, .88); }
+@media (max-width: 680px) { .vt-actions { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .vt-action, .vt-action-arrow { transition: none; } .vt-action:hover { transform: none; } }
+
+/* ---------- Gooey speed picker ----------
+   Two layers on purpose:
+   1) .vt-gooey-blobs  - empty coloured circles. ONLY this layer has the gooey filter, so they melt together.
+   2) .vt-gooey-items  - the real buttons with the "0.8x / 1x / 1.2x / 1.5x" text. No filter, so the numbers
+      stay crisp (before, the filter was on the text itself and blurred the numbers away). */
+.vt-speed-field { min-width: 5.4rem; position: relative; z-index: 5; }
+.vt-gooey { position: relative; width: 5.4rem; height: 2.45rem; isolation: isolate; }
+.vt-gooey.is-open { z-index: 20; }
+.vt-gooey-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.vt-gooey-blobs { position: absolute; inset: 0; z-index: 1; pointer-events: none; filter: url(#vt-goo-filter) drop-shadow(0 6px 10px rgba(30, 45, 90, .16)); }
+.vt-blob {
+  position: absolute; top: 0; left: 1.48rem; width: 2.45rem; height: 2.45rem; border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 22%, var(--surface)); opacity: 0; transform: translate3d(0,0,0) scale(.35);
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .2s, background .2s;
+}
+.vt-blob.selected { background: var(--accent); }
+.vt-blob-trigger { inset: 0; left: 0; width: 5.4rem; height: 2.45rem; border-radius: 999px; opacity: 1; transform: none; background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+
+.vt-gooey-trigger, .vt-gooey-item {
+  position: absolute; display: flex; align-items: center; justify-content: center; font: inherit; cursor: pointer;
+  font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .01em;
+}
+.vt-gooey-trigger {
+  z-index: 3; inset: 0; width: 5.4rem; height: 2.45rem; gap: .5rem; color: var(--text);
+  border: 1px solid var(--border-strong, var(--border)); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm);
+  transition: border-color .2s, background .2s;
+}
+.vt-gooey-trigger:hover, .vt-gooey.is-open .vt-gooey-trigger { border-color: var(--accent); background: var(--accent-soft); }
+.vt-speed-value { min-width: 1.9rem; text-align: right; }
+.vt-speed-icon { color: var(--accent-strong); font-size: 1.1rem; line-height: 1; transition: transform .25s; }
+
+.vt-gooey-items { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.vt-gooey-item {
+  top: 0; left: 1.48rem; width: 2.45rem; height: 2.45rem; padding: 0; border: 0; border-radius: 50%;
+  color: var(--text); background: transparent; opacity: 0; pointer-events: none;
+  transform: translate3d(0,0,0) scale(.35);
+  transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .2s, color .2s;
+}
+.vt-gooey-item.selected { color: #fff; }
+.vt-gooey-item:hover:not(.selected) { color: var(--accent-strong); }
+.vt-gooey.is-open .vt-blob:not(.vt-blob-trigger), .vt-gooey.is-open .vt-gooey-item { opacity: 1; }
+.vt-gooey.is-open .vt-gooey-item { pointer-events: auto; }
+
+/* shared open positions for each blob and its button */
+.vt-gooey.is-open .vt-blob-1, .vt-gooey.is-open .vt-gooey-item-1 { transform: translate3d(-3.5rem,-2.95rem,0) scale(1); transition-delay: 20ms; }
+.vt-gooey.is-open .vt-blob-2, .vt-gooey.is-open .vt-gooey-item-2 { transform: translate3d(-1.2rem,-4.15rem,0) scale(1); transition-delay: 55ms; }
+.vt-gooey.is-open .vt-blob-3, .vt-gooey.is-open .vt-gooey-item-3 { transform: translate3d(1.2rem,-4.15rem,0) scale(1); transition-delay: 90ms; }
+.vt-gooey.is-open .vt-blob-4, .vt-gooey.is-open .vt-gooey-item-4 { transform: translate3d(3.5rem,-2.95rem,0) scale(1); transition-delay: 125ms; }
+
+/* hover colours the blob that sits behind the hovered number */
+.vt-gooey:has(.vt-gooey-item-1:hover) .vt-blob-1:not(.selected),
+.vt-gooey:has(.vt-gooey-item-2:hover) .vt-blob-2:not(.selected),
+.vt-gooey:has(.vt-gooey-item-3:hover) .vt-blob-3:not(.selected),
+.vt-gooey:has(.vt-gooey-item-4:hover) .vt-blob-4:not(.selected) { background: color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+
+.vt-gooey.is-open .vt-speed-icon { transform: rotate(180deg); }
+.vt-gooey button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+@media (max-width: 560px) {
+  .vt-gooey.is-open .vt-blob-1, .vt-gooey.is-open .vt-gooey-item-1 { transform: translate3d(-2.8rem,-2.8rem,0) scale(1); }
+  .vt-gooey.is-open .vt-blob-2, .vt-gooey.is-open .vt-gooey-item-2 { transform: translate3d(-.95rem,-3.8rem,0) scale(1); }
+  .vt-gooey.is-open .vt-blob-3, .vt-gooey.is-open .vt-gooey-item-3 { transform: translate3d(.95rem,-3.8rem,0) scale(1); }
+  .vt-gooey.is-open .vt-blob-4, .vt-gooey.is-open .vt-gooey-item-4 { transform: translate3d(2.8rem,-2.8rem,0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) { .vt-gooey-trigger, .vt-gooey-item, .vt-blob, .vt-speed-icon { transition: none; } }
+
+
+/* ---------- Voice teacher card: hero header, chips, language row ---------- */
+.vt-card {
+  position: relative; border-left: 1px solid var(--border); padding: clamp(1.1rem, 3vw, 1.6rem);
+  background:
+    radial-gradient(520px 220px at 100% -10%, color-mix(in srgb, #a78bfa 22%, transparent), transparent 70%),
+    radial-gradient(460px 220px at -5% 105%, color-mix(in srgb, #38bdf8 18%, transparent), transparent 70%),
+    linear-gradient(150deg, var(--surface) 0%, color-mix(in srgb, var(--accent-soft) 38%, var(--surface)) 100%);
+}
+.vt-card::before {
+  content: ''; position: absolute; left: -1px; right: -1px; top: -1px; height: 5px; border-radius: 18px 18px 0 0;
+  background: linear-gradient(90deg, var(--accent), #a78bfa 50%, #38bdf8);
+}
+.vt-head { align-items: center; margin-bottom: .2rem; }
+.vt-head-main { display: flex; align-items: center; gap: 1rem; min-width: 0; }
+.vt-head-main .vt-sub { margin-bottom: .2rem; }
+.vt-badge {
+  position: relative; flex: none; display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 22px;
+  background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #a78bfa));
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.vt-badge-bot { font-size: 1.9rem; margin-top: -.35rem; animation: vt-bob 3s ease-in-out infinite; }
+.vt-wave { position: absolute; bottom: .55rem; display: flex; align-items: flex-end; gap: 3px; height: .9rem; }
+.vt-wave i { width: 3px; border-radius: 3px; background: rgba(255, 255, 255, .9); height: 35%; animation: vt-eq 1.1s ease-in-out infinite; }
+.vt-wave i:nth-child(2) { animation-delay: .15s; } .vt-wave i:nth-child(3) { animation-delay: .3s; }
+.vt-wave i:nth-child(4) { animation-delay: .45s; } .vt-wave i:nth-child(5) { animation-delay: .6s; }
+@keyframes vt-bob { 50% { transform: translateY(-3px); } }
+@keyframes vt-eq { 50% { height: 100%; } }
+
+.vt-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: .2rem 0 1.1rem; padding: 0; list-style: none; }
+.vt-chips li {
+  padding: .3rem .75rem; border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border)); border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface)); color: var(--accent-strong); font-size: .78rem; font-weight: 650;
+}
+
+.vt-lang-field { flex: 1 1 100%; order: -1; }
+.vt-lang-field > span { text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; }
+.vt-row { gap: .9rem 1rem; }
+
+@media (max-width: 560px) {
+  .vt-head-main { align-items: flex-start; }
+  .vt-badge { width: 3.4rem; height: 3.4rem; border-radius: 18px; }
+  .vt-badge-bot { font-size: 1.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { .vt-badge-bot, .vt-wave i { animation: none; } .vt-wave i { height: 60%; } }
+>>>>>>> master
