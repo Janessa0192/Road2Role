@@ -19,15 +19,6 @@ try {
 }
 
 const isTest = process.env.NODE_ENV === 'test' || process.env.VITEST === 'true';
-const aiProvider = process.env.AI_PROVIDER || (
-  process.env.GROQ_API_KEY ? 'groq' : process.env.GEMINI_API_KEY ? 'gemini' : 'anthropic'
-);
-const aiModel = process.env.AI_MODEL || ({
-  groq: 'openai/gpt-oss-20b',
-  gemini: 'gemini-flash-latest',
-  anthropic: 'claude-sonnet-5-5',
-}[aiProvider] || 'gemini-flash-latest');
-
 const config = {
   nodeEnv: process.env.NODE_ENV || 'development',
   isTest,
@@ -59,18 +50,10 @@ const config = {
   cacheListTtl: Number(process.env.CACHE_LIST_TTL || 60),
   cacheDetailTtl: Number(process.env.CACHE_DETAIL_TTL || 300),
 
-  // AI (voice teacher now, quiz chatbot next). Without a key the teacher still works in
-  // "basic" mode (reads the topic text aloud); with a key it explains in simple words.
-  // Provider order: explicit AI_PROVIDER, otherwise Groq, Gemini, then Anthropic.
-  groqApiKey: process.env.GROQ_API_KEY || '',
-  geminiApiKey: process.env.GEMINI_API_KEY || '',
-  anthropicApiKey: process.env.ANTHROPIC_API_KEY || '',
-  aiProvider,
-  aiModel,
-  aiTimeoutMs: Number(process.env.AI_TIMEOUT_MS || 30_000),
-  teacherRateLimitMax: Number(process.env.TEACHER_RATE_LIMIT_MAX || 20), // per minute per IP
-  quizAiRateLimitMax: Number(process.env.QUIZ_AI_RATE_LIMIT_MAX || 10), // AI quiz starts per minute per IP
-  teacherLessonTtl: Number(process.env.TEACHER_LESSON_TTL || 24 * 3600), // seconds a generated lesson is cached
+  // Voice teacher: how long (seconds) a spoken lesson stays in the in-memory cache
+  // (lessons are also saved in the teacher_lessons table).
+  teacherRateLimitMax: Number(process.env.TEACHER_RATE_LIMIT_MAX || 60), // per minute per IP
+  teacherLessonTtl: Number(process.env.TEACHER_LESSON_TTL || 24 * 3600),
 
   // Bootstrap admin (created only when the users table is empty)
   adminEmail: process.env.ADMIN_EMAIL || 'admin@roadmap.local',
@@ -81,6 +64,17 @@ const config = {
   frontendDir: path.join(repoRoot, 'frontend', 'dist'),
   publicDir: path.join(repoRoot, 'public'),
   roadmapsDataDir: path.join(repoRoot, 'src', 'data', 'roadmaps'),
+  questionGroupsDir: path.join(repoRoot, 'src', 'data', 'question-groups'),
 };
+
+// Refuse to start in production with the development secrets that are public in this repository.
+if (config.nodeEnv === 'production') {
+  const problems = [];
+  if (config.jwtSecret === 'dev-only-insecure-secret-change-me') problems.push('JWT_SECRET');
+  if (config.adminPassword === 'Admin@12345') problems.push('ADMIN_PASSWORD');
+  if (problems.length) {
+    throw new Error(`Set ${problems.join(' and ')} in the environment before running in production.`);
+  }
+}
 
 export default config;

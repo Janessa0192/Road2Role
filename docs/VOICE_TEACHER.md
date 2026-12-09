@@ -1,47 +1,47 @@
 # Voice teacher
 
 Every roadmap page has a **Voice teacher** panel under the diagram. The learner picks a topic (or clicks a box in the
-diagram), presses *Start lesson*, and the teacher explains the topic out loud. They can pause, skip, change speed or
-language, and ask doubts by voice or by typing.
+diagram), presses *Start lesson*, and the teacher explains the topic out loud. They can pause, skip, change speed,
+and ask doubts by voice or by typing. Everything the teacher says comes from **the roadmap's own content stored in
+our database**. No AI service is called at run time. English only.
 
 ## How it works
 
 | Part | Where | Job |
 |------|-------|-----|
 | Speaking + listening | browser (Web Speech API) | free, no key. `speechSynthesis` speaks, `SpeechRecognition` listens |
-| `GET /api/v1/teacher/lesson?stream=true` | `backend/src/routes/v1/teacher.js` | streams short lesson segments as soon as they are generated |
-| `POST /api/v1/teacher/ask` | same file | streams an answer to a doubt (login + AI key required) |
-| AI API client | `backend/src/services/llm.js` | Groq/Gemini/Anthropic fetch wrapper with streaming and provider failover |
-| UI | `frontend/components/VoiceTeacher/VoiceTeacher.jsx`, `frontend/hooks/useSpeech.js`, `components/voice-teacher.css` | |
+| `GET /api/v1/teacher/lesson` | `backend/src/routes/v1/teacher.js` | returns the lesson as short spoken segments (`?stream=true` sends them as NDJSON events) |
+| Lesson builder | `backend/src/services/lessons.js` | fixed template + the topic's own text; saved in the `teacher_lessons` table |
+| `POST /api/v1/teacher/ask` | same route file | answers a doubt (login required) |
+| Doubt search | `backend/src/services/retrieval.js` | TF-IDF search over the roadmap's topics, answers with the best topic's own text |
+| UI | `frontend/components/VoiceTeacher/VoiceTeacher.jsx`, `frontend/hooks/useSpeech.js` | |
 
-### Two modes
+### The lesson template
 
-* **basic** (no AI provider key): the teacher reads the topic's own notes aloud. Works out of the box, costs nothing.
-* **ai** (`GROQ_API_KEY`, `GEMINI_API_KEY`, or `ANTHROPIC_API_KEY` set in `backend/.env`): the topic is taught like a tutor (analogy, example, common mistakes, recap) in
-  English, Hindi (Devanagari) or Hinglish, and doubts are answered.
+1. Hello + topic name and roadmap (fixed sentence)
+2. The topic's own text, cut into short segments
+3. The sub-topics inside it (from the roadmap diagram)
+4. How many free resources are listed below the topic
+5. Goodbye (fixed sentence)
 
-Groq is selected by default when its key is configured; Gemini and Anthropic keys can be kept as backups. During rate limits, provider outages, or temporary network failures, requests automatically try the next configured provider. No provider can guarantee uninterrupted availability, and fallback requires another valid provider key.
-Create a Groq key at <https://console.groq.com/keys> and set `GROQ_API_KEY` in `backend/.env`. Keep API keys server-side; never add them to frontend code or commit `.env`.
+The finished lesson is stored in `teacher_lessons` (and in a memory cache), so it is built once per topic. If the
+template changes, bump `TEMPLATE_VERSION` in `lessons.js` and old lessons are rebuilt automatically.
 
-Generated lessons are cached in memory (`TEACHER_LESSON_TTL`), so one topic costs one AI call per language, not one per learner. AI lessons and doubt answers stream sentence-sized chunks to the browser, and speech starts before the full response is generated. The teacher requests shorter responses to reduce generation time and stops upstream generation when a learner stops or leaves the page.
+### Doubts
+
+The question is split into words (common words removed, endings trimmed). Every topic of the roadmap is scored by how
+much of the question's word weight it contains (rare words weigh more, a match in the topic *name* counts extra, the
+topic the learner is on gets a small bonus). If at least half of the question's real words are found, the teacher reads
+the first sentences of that topic. Otherwise it honestly says it could not find the answer in the notes.
+
+The teacher can therefore only say what the roadmap content says: no invented facts.
 
 ## Run it
 
 ```
-cd backend && npm install && cp .env.example .env     # add GROQ_API_KEY (and Gemini backup key) for AI mode
+cd backend
+npm run seed      # first time: loads roadmaps + builds the questions
 npm start
-cd ../frontend && npm install && npm run dev         # http://localhost:5173
 ```
 
-## Browser notes
-
-* Speaking works in Chrome, Edge, Safari and Firefox. Listening (mic) works in Chrome, Edge and Safari, not Firefox; the typed box is the fallback.
-* Chrome/Edge send microphone audio to Google/Microsoft for recognition, so it needs internet.
-* Hindi speech needs a Hindi voice installed on the device (most Android and Windows 11 machines have one). Hinglish uses the English (India) voice.
-* The mic only works on `https://` or `http://localhost`. In production the server must send `Permissions-Policy: microphone=(self)` (already set in `backend/src/app.js`).
-
-## Next step: quiz chatbot
-
-`services/llm.js` and the `/teacher` route pattern are meant to be reused: the chatbot will be another router
-(`/api/v1/chatbot`) that checks the user's completed topics (`/me/progress/:slug`), asks the model to write questions from
-those topics, and stores/grades them through the existing quiz tables.
+No API keys are needed. Voice features work in Chrome, Edge and Safari (Firefox can speak but cannot listen).

@@ -45,3 +45,15 @@
   .dialog-actions { flex-direction: column-reverse; }
   .dialog-actions .btn { width: 100%; }
 }
+/* ---------- admin: tabs, stat cards, filters (content management) ---------- */
+.admin-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.8rem 0 1rem; }
+.admin-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.8rem; margin-bottom: 1rem; }
+.admin-card { padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.admin-card strong { font-size: 1.6rem; letter-spacing: -0.02em; }
+.admin-card span { color: var(--muted); font-size: 0.85rem; }
+.admin-filters { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.admin-filters select, .admin-filters input { padding: 0.5rem 0.7rem; font: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; color: var(--text); }
+.admin-filters input { flex: 1 1 220px; }
+.admin-dialog .field { display: block; margin-bottom: 0.7rem; }
+.admin-dialog input:not([type='radio']) { width: 100%; padding: 0.5rem 0.7rem; font: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.admin-pager { display: flex; align-items: center; gap: 0.6rem; margin-top: 0.8rem; }

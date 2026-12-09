@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../services/api.js';
 import { showError } from '../../utils/errors.js';
 
-// Full-screen quiz game. Questions come from the AI (POST /quizzes/ai/start) WITHOUT the
-// correct answers; every answer is checked on the server (POST /quizzes/ai/check), which
+// Full-screen quiz game. Questions come from the question bank (POST /quizzes/practice/start) WITHOUT the
+// correct answers; every answer is checked on the server (POST /quizzes/practice/check), which
 // also returns the 1-2 line explanation shown after each question and again at the end.
 const unwrap = (res) => res?.data ?? res;
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -25,7 +25,7 @@ function useOverlay(onEscape) {
   }, [onEscape]);
 }
 
-/** Shown while the AI is writing the questions (first time on a topic takes a few seconds). */
+/** Shown while the questions are being loaded. */
 export function QuizLoading({ onCancel }) {
   useOverlay(onCancel);
   return (
@@ -34,7 +34,7 @@ export function QuizLoading({ onCancel }) {
         <div className="qg-spinner" aria-hidden="true"></div>
         <h2 className="qg-title">Preparing your quiz…</h2>
         <p className="qg-sub" role="status">
-          The AI is writing fresh questions for you. The first time on a topic can take a few seconds.
+          Picking questions for you from the roadmap notes.
         </p>
         <button type="button" className="qg-ghost" onClick={onCancel}>
           Cancel
@@ -76,7 +76,7 @@ export default function QuizGame({ questions, sourceLabel, onClose, onPlayAgain 
       setSelectedId(option.id);
       setError('');
       try {
-        const res = unwrap(await api.post('/quizzes/ai/check', { questionId: q.id, optionId: option.id }));
+        const res = unwrap(await api.post('/quizzes/practice/check', { questionId: q.id, optionId: option.id }));
         const nextStreak = res.correct ? streak + 1 : 0;
         const earned = res.correct ? BASE_POINTS + Math.min(streak, 5) * 2 : 0; // small streak bonus
         setResult(res);

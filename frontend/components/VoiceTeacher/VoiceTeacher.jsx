@@ -3,7 +3,6 @@ import { api } from '../../services/api.js';
 import { showError } from '../../utils/errors.js';
 import RobotClassroom from './RobotClassroom.jsx';
 import InterviewMode from './InterviewMode.jsx';
-import LanguagePicker from './LanguagePicker.jsx';
 import { LANGUAGES, speechSupport, createRecognition, useVoices, voicesFor, bestVoice, micErrorMessage } from '../../hooks/useSpeech.js';
 
 // Voice teacher shown under every roadmap. The card is only a launcher:
@@ -35,7 +34,7 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
   const prefs = useMemo(loadPrefs, []);
 
   const [topicKey, setTopicKey] = useState(() => topics[0]?.key || '');
-  const [lang, setLang] = useState(prefs.lang);
+  const lang = 'en'; // the teacher speaks English only
   const [rate, setRate] = useState(prefs.rate);
   const [voiceURI, setVoiceURI] = useState(prefs.voiceURI);
   const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
@@ -330,18 +329,6 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
     setMarkState('idle');
   }
 
-  function changeLang(next) {
-    const wasActive = status === 'speaking' || status === 'paused';
-    stopAll();
-    setLang(next);
-    setVoiceURI('');
-    langRef.current = next;
-    setLesson(null);
-    setIdx(0);
-    setStatus('idle');
-    if (wasActive) play(topicKey, next);
-  }
-
   /* ---- transport controls ------------------------------------------------------------- */
   function pause() {
     if (streamModeRef.current) {
@@ -587,10 +574,6 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
             ))}
           </select>
         </label>
-        <div className="vt-field vt-lang-field">
-          <span>Language</span>
-          <LanguagePicker value={lang} onChange={changeLang} />
-        </div>
         <div className="vt-field vt-speed-field">
           <span>Speed</span>
           <div ref={speedRef} className={`vt-gooey${speedMenuOpen ? ' is-open' : ''}`}>
@@ -655,7 +638,7 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
 
       {support.tts && voices.length > 0 && !voiceList.length && (
         <p className="res-note">
-          No {LANGUAGES[lang].label} voice is installed on this device, so the browser's default voice will be used. Try Hinglish or English, or install a Hindi voice in your system settings.
+          No English voice is installed on this device, so the browser's default voice will be used.
         </p>
       )}
 

@@ -10,6 +10,7 @@ import roadmapLayoutRouter from './roadmapLayout.js';
 import quizzes from './quizzes.js';
 import teacher from './teacher.js';
 import interview from './interview.js';
+import admin from './admin.js';
 const router = Router();
 /**
  * GET /api/v1/health - liveness/readiness style endpoint.
@@ -44,5 +45,6 @@ router.use('/oauth', oauth);
 router.use('/quizzes', quizzes);
 router.use('/teacher', teacher);
 router.use('/interview', interview);
+router.use('/admin', admin);
 
 export default router;

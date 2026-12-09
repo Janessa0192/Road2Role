@@ -3,8 +3,8 @@ import { query } from './index.js';
 /**
  * Generic helper that inserts hand-written topic quizzes.
  *
- * There are NO hardcoded quizzes any more - practice questions are written by the AI
- * and cached in ai_quiz_questions (see services/quizAi.js). This helper stays for
+ * There are NO hardcoded quizzes any more - practice questions are built from the roadmap
+ * content into mcq_bank (see services/contentGenerator.js). This helper stays for
  * tests/tools that want to insert a specific quiz; with no argument it inserts nothing.
  *
  * Question format: { q, explanation, options: [...], correct: <index in options> }

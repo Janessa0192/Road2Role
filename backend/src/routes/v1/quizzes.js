@@ -5,10 +5,7 @@ import { query } from '../../db/index.js';
 import { ApiError } from '../../middleware/error.js';
 import { validate, common } from '../../middleware/validate.js';
 import { requireAuth } from '../../middleware/auth.js';
-import { createRateLimiter } from '../../middleware/rateLimit.js';
-import config from '../../config.js';
-import { LlmError } from '../../services/llm.js';
-import { startQuiz, checkAnswer } from '../../services/quizAi.js';
+import { startQuiz, checkAnswer } from '../../services/practiceQuiz.js';
 import { getStreak, recordActivity, resolveTimeZone } from '../../lib/streak.js';
 
 const router = Router();
@@ -57,47 +54,46 @@ router.get('/', (req, res) => {
 });
 
 /* ------------------------------------------------------------------ *
- * AI practice quiz (questions are written by the AI, then cached)    *
- *   - POST /ai/start : picks topics (what the learner studied, else   *
- *     the whole roadmap), fills the cache when needed, returns random *
- *     questions WITHOUT the correct answers                           *
- *   - POST /ai/check : reveals the right answer + explanation for ONE *
- *     question, after the learner has picked an option                *
- * Needs a signed-in learner. Practice mode: nothing is stored.        *
- * These routes must stay ABOVE '/:id' (otherwise "ai" is treated as a *
- * quiz id).                                                           *
+ * Practice quiz (questions come from the mcq_bank table, which is     *
+ * built from the roadmap content - no AI)                             *
+ *   - POST /practice/start : picks topics (what the learner studied,  *
+ *     else the whole roadmap) and returns random questions WITHOUT    *
+ *     the correct answers                                             *
+ *   - POST /practice/check : reveals the right answer + explanation   *
+ *     for ONE question and remembers the answer (weak-topics view)    *
+ * Needs a signed-in learner.                                          *
+ * These routes must stay ABOVE '/:id' (otherwise "practice" is        *
+ * treated as a quiz id).                                              *
  * ------------------------------------------------------------------ */
-const aiStartSchema = Joi.object({
+const practiceStartSchema = Joi.object({
   roadmap: common.slug.required(),
   topic: Joi.string().trim().max(300),
   count: Joi.number().integer().min(1).max(20).default(10),
-  fresh: Joi.boolean().default(false),
 });
 
-const aiCheckSchema = Joi.object({
+const practiceCheckSchema = Joi.object({
   questionId: Joi.number().integer().positive().required(),
   optionId: Joi.number().integer().min(0).max(3).required(),
 });
 
-if (!config.isTest) {
-  // every /ai/start may call the AI, so keep it modest (per IP)
-  router.use('/ai/start', createRateLimiter({ windowMs: 60_000, max: config.quizAiRateLimitMax, name: 'quiz-ai' }));
-}
-
-router.post('/ai/start', requireAuth, validate({ body: aiStartSchema }), async (req, res, next) => {
+router.post('/practice/start', requireAuth, validate({ body: practiceStartSchema }), (req, res, next) => {
   try {
-    const { roadmap, topic, count, fresh } = req.body;
-    const data = await startQuiz({ slug: roadmap, topic, count, fresh, userId: req.user.id });
+    const { roadmap, topic, count } = req.body;
+    const data = startQuiz({ slug: roadmap, topic, count, userId: req.user.id });
     res.setHeader('Cache-Control', 'no-store');
     res.json({ roadmap, ...data });
   } catch (err) {
-    next(err instanceof LlmError ? new ApiError(err.status === 503 ? 503 : 502, 'ai_unavailable', err.message) : err);
+    next(err);
   }
 });
 
-router.post('/ai/check', requireAuth, validate({ body: aiCheckSchema }), (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  res.json(checkAnswer(req.body.questionId, req.body.optionId));
+router.post('/practice/check', requireAuth, validate({ body: practiceCheckSchema }), (req, res, next) => {
+  try {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(checkAnswer(req.user.id, req.body.questionId, req.body.optionId));
+  } catch (err) {
+    next(err);
+  }
 });
 
 /* GET /api/v1/quizzes/:id - questions without correct answers */

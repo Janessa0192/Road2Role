@@ -9,9 +9,6 @@ import { useEffect, useState } from 'react';
 
 export const LANGUAGES = {
   en: { label: 'English', speak: 'en-IN', listen: 'en-IN', voicePrefix: 'en' },
-  hi: { label: 'हिन्दी (Hindi)', speak: 'hi-IN', listen: 'hi-IN', voicePrefix: 'hi' },
-  // Hindi written in the English alphabet is read best by an English (India) voice
-  hinglish: { label: 'Hinglish', speak: 'en-IN', listen: 'en-IN', voicePrefix: 'en' },
 };
 
 export function speechSupport() {

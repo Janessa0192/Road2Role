@@ -8,6 +8,8 @@ import { cache } from '../../lib/cache.js';
 import { ApiError } from '../../middleware/error.js';
 import { validate, common } from '../../middleware/validate.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { clearRetrievalIndex } from '../../services/retrieval.js';
+import { resetInterviewCache } from '../../services/interviewService.js';
 
 const router = Router();
 
@@ -482,6 +484,9 @@ router.delete(
     try {
       query.run('DELETE FROM roadmaps WHERE slug = ?', req.params.slug); // cascades
       cache.invalidate('roadmaps:');
+      cache.invalidate('teacher:');
+      clearRetrievalIndex(req.params.slug);
+      resetInterviewCache();
       return res.status(204).end();
     } catch (err) {
       return next(err);

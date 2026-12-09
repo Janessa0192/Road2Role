@@ -28,6 +28,8 @@ export const openApiSpec = {
     { name: 'Roadmaps', description: 'Roadmap collection and its topics' },
     { name: 'Auth', description: 'Registration, login, token refresh, logout' },
     { name: 'Me', description: 'Per-user progress (private)' },
+    { name: 'Practice', description: 'Practice quizzes, mock interview and voice teacher (content from the database, no AI)' },
+    { name: 'Admin', description: 'Content management (admin role only)' },
     { name: 'OAuth 2.0', description: 'Authorization code + client credentials flows' },
   ],
   paths: {
@@ -334,6 +336,82 @@ export const openApiSpec = {
           401: { $ref: '#/components/responses/Unauthorized' },
         },
       },
+    },
+    '/api/v1/quizzes/practice/start': {
+      post: {
+        tags: ['Practice'],
+        summary: 'Start a practice quiz from the question bank',
+        description: 'Random questions WITHOUT the correct answers. With `topic`: that topic first, then related topics. Without: topics the learner studied, then the whole roadmap.',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['roadmap'], properties: { roadmap: { type: 'string', example: 'frontend' }, topic: { type: 'string', example: '101-html' }, count: { type: 'integer', minimum: 1, maximum: 20, default: 10 } } } } } },
+        responses: { 200: { description: 'Questions' }, 401: { description: 'Not signed in' }, 404: { description: 'Unknown roadmap/topic or no questions' } },
+      },
+    },
+    '/api/v1/quizzes/practice/check': {
+      post: {
+        tags: ['Practice'],
+        summary: 'Check one answer (reveals the right option + explanation, remembers the answer)',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['questionId', 'optionId'], properties: { questionId: { type: 'integer' }, optionId: { type: 'integer', minimum: 0, maximum: 3 } } } } } },
+        responses: { 200: { description: '{ correct, correctOptionId, correctOptionText, explanation }' }, 400: { description: 'Option does not belong to the question' }, 401: { description: 'Not signed in' }, 404: { description: 'Question not found' } },
+      },
+    },
+    '/api/v1/me/weak-topics': {
+      get: {
+        tags: ['Me'],
+        summary: 'Topics where the learner answers worst in practice quizzes',
+        parameters: [{ name: 'roadmap', in: 'query', schema: { type: 'string' } }, { name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } }],
+        responses: { 200: { description: '{ answered, accuracy, topics: [{ roadmapSlug, topicKey, topicLabel, answered, correct, accuracy }] }' } },
+      },
+    },
+    '/api/v1/interview/roadmaps': {
+      get: { tags: ['Practice'], summary: 'Roadmaps that have enough interview questions', security: [], responses: { 200: { description: '[{ slug, name, questions }]' } } },
+    },
+    '/api/v1/interview/start': {
+      post: {
+        tags: ['Practice'],
+        summary: 'Start a mock interview (first question)',
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', required: ['roadmap'], properties: { roadmap: { type: 'string' }, level: { type: 'string', enum: ['fresher', 'junior', 'mid'] }, total: { type: 'integer', minimum: 3, maximum: 10 } } } } } },
+        responses: { 200: { description: '{ question, index, total }' }, 422: { description: 'Not enough questions on this roadmap' } },
+      },
+    },
+    '/api/v1/interview/answer': {
+      post: {
+        tags: ['Practice'],
+        summary: 'Send an answer: next question, or the review after the last one',
+        description: 'Stateless: send the `turns` answered so far. The review compares every answer with the stored model answer (TF-IDF keyword coverage + cosine similarity).',
+        responses: { 200: { description: '{ done:false, question, index, total } or { done:true, review }' }, 400: { description: 'Question does not belong to the roadmap' } },
+      },
+    },
+    '/api/v1/teacher/lesson': {
+      get: {
+        tags: ['Practice'],
+        summary: 'Voice teacher lesson built from the topic text',
+        security: [],
+        parameters: [{ name: 'roadmap', in: 'query', required: true, schema: { type: 'string' } }, { name: 'topic', in: 'query', required: true, schema: { type: 'string' } }, { name: 'stream', in: 'query', schema: { type: 'boolean' } }],
+        responses: { 200: { description: '{ title, mode: "content", segments[] } (NDJSON events with stream=true)' }, 404: { description: 'Unknown roadmap/topic' } },
+      },
+    },
+    '/api/v1/teacher/ask': {
+      post: { tags: ['Practice'], summary: 'Answer a doubt from the roadmap content', responses: { 200: { description: '{ answer, topic }' }, 401: { description: 'Not signed in' } } },
+    },
+    '/api/v1/admin/stats': {
+      get: { tags: ['Admin'], summary: 'Counts of roadmaps, topics, questions and users', responses: { 200: { description: 'Stats' }, 403: { description: 'Admin only' } } },
+    },
+    '/api/v1/admin/mcq': {
+      get: { tags: ['Admin'], summary: 'List / search practice MCQs', parameters: [{ name: 'roadmap', in: 'query', schema: { type: 'string' } }, { name: 'topic', in: 'query', schema: { type: 'string' } }, { name: 'search', in: 'query', schema: { type: 'string' } }, { name: 'status', in: 'query', schema: { type: 'string', enum: ['active', 'hidden', 'all'] } }, { $ref: '#/components/parameters/page' }, { $ref: '#/components/parameters/limit' }], responses: { 200: { description: 'Page of MCQs' } } },
+    },
+    '/api/v1/admin/mcq/{id}': {
+      patch: { tags: ['Admin'], summary: 'Edit, hide or restore an MCQ', responses: { 200: { description: 'Updated MCQ' }, 404: { description: 'Not found' } } },
+      delete: { tags: ['Admin'], summary: 'Hide an MCQ (?permanent=true removes it)', responses: { 204: { description: 'Done' }, 404: { description: 'Not found' } } },
+    },
+    '/api/v1/admin/interview-questions': {
+      get: { tags: ['Admin'], summary: 'List / search interview questions', responses: { 200: { description: 'Page of questions' } } },
+    },
+    '/api/v1/admin/interview-questions/{id}': {
+      patch: { tags: ['Admin'], summary: 'Edit, hide or restore an interview question', responses: { 200: { description: 'Updated question' } } },
+      delete: { tags: ['Admin'], summary: 'Hide an interview question (?permanent=true removes it)', responses: { 204: { description: 'Done' } } },
+    },
+    '/api/v1/admin/content/generate': {
+      post: { tags: ['Admin'], summary: 'Add the questions that are still missing (all roadmaps or one)', responses: { 200: { description: '{ roadmaps, mcq, interview, curatedInterview }' } } },
     },
     '/api/v1/oauth/clients': {
       post: {

@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import QuizGame, { QuizLoading } from './QuizGame.jsx';
 import CountToggle from './CountToggle.jsx';
-import useAiQuiz from './useAiQuiz.js';
+import usePracticeQuiz from './usePracticeQuiz.js';
 import './quiz-extras.css';
 
-// Roadmap practice quiz. The AI writes the questions (cached on the server per topic):
+// Roadmap practice quiz. The questions come from the question bank in the database (built from the roadmap notes):
 //   - signed in + you have studied topics -> questions come from the topics you studied
 //   - otherwise                           -> questions come from the whole roadmap
 // It opens as a full-screen game. Practice mode: nothing is stored per learner.
@@ -20,7 +20,7 @@ const PLANS = {
   20: { tag: 'Deep dive', time: 'about 10 minutes', note: 'A longer round that really tests what you know.' },
 };
 const PERKS = [
-  ['🤖', 'AI-made questions'],
+  ['📚', 'Built from the roadmap notes'],
   ['💡', 'Explanation for every answer'],
   ['🔥', 'Streak bonus points'],
 ];
@@ -44,14 +44,14 @@ function QuizHero({ children }) {
 
 export default function RoadmapQuiz({ slug, user, loaded = true }) {
   const [count, setCount] = useState(10);
-  const quiz = useAiQuiz({ roadmap: slug });
+  const quiz = usePracticeQuiz({ roadmap: slug });
   const { pathname, search } = useLocation();
 
   if (!loaded) return null; // still finding out whether the learner is signed in
   if (!user) {
     return (
       <QuizHero>
-        <p className="qx-sub">Sign in to take an AI-made quiz based on the topics you have studied, with your score and an explanation for every question.</p>
+        <p className="qx-sub">Sign in to take a quiz based on the topics you have studied, with your score and an explanation for every question.</p>
         <div className="qx-perks">
           {PERKS.map(([icon, text]) => (
             <span key={text} className="qx-perk">
@@ -79,7 +79,7 @@ export default function RoadmapQuiz({ slug, user, loaded = true }) {
   return (
     <QuizHero>
       <p className="qx-sub">
-        A quick AI-made quiz on the topics you have studied (or the whole roadmap if you have not started yet). You get your score and a short explanation for every question at the end.
+        A quick quiz on the topics you have studied (or the whole roadmap if you have not started yet). You get your score and a short explanation for every question at the end.
       </p>
 
       <CountToggle label="Questions" options={COUNTS} value={count} onChange={setCount} />

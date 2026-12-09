@@ -29,6 +29,7 @@ describe('migrations', () => {
       '007_roadmap_quiz.sql',
       '008_streaks.sql',
       '009_ai_quiz.sql',
+      '010_content_driven.sql',
     ]);
   });
 });

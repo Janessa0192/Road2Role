@@ -6,6 +6,7 @@ import { validate, common } from '../../middleware/validate.js';
 import { requireAuth } from '../../middleware/auth.js';
 import { layoutTopicKeys } from '../../lib/topicContent.js';
 import { getStreak, recordActivity, resolveTimeZone } from '../../lib/streak.js';
+import { weakTopics } from '../../services/practiceQuiz.js';
 
 const router = Router();
 
@@ -28,6 +29,21 @@ router.get('/streak', (req, res, next) => {
     return next(err);
   }
 });
+
+/* ================================================== MY WEAK TOPICS ====== */
+/* Topics where the practice-quiz answers are worst (needs 2+ answers on a topic). */
+router.get(
+  '/weak-topics',
+  validate({ query: Joi.object({ roadmap: common.slug, limit: Joi.number().integer().min(1).max(50).default(10) }) }),
+  (req, res, next) => {
+    try {
+      const { roadmap, limit } = res.locals.validatedQuery;
+      return res.json({ data: weakTopics(req.user.id, { roadmap, limit }) });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
 
 /* ====================================================== MY PROGRESS ====== */
 router.get('/progress', (req, res, next) => {
