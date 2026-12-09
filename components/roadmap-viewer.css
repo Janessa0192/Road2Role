@@ -28,18 +28,19 @@
   overflow-x: auto;
 }
 [data-theme="dark"] .rm-board {
-  --rm-box-top: #3a3320;
-  --rm-box-bot: #2e2917;
-  --rm-box-hover-top: #4a4125;
-  --rm-box-hover-bot: #3b3320;
-  --rm-box-border: #b8912a;
+  /* topic boxes: deep blue instead of yellow, to match the dark theme's accent */
+  --rm-box-top: #24386a;
+  --rm-box-bot: #1a2b54;
+  --rm-box-hover-top: #2f4a8a;
+  --rm-box-hover-bot: #233a6e;
+  --rm-box-border: #5b82da;
   --rm-done-top: #17402a;
   --rm-done-bot: #123220;
   --rm-done-border: #34c46f;
-  --rm-ink: #f2efe2;
-  --rm-edge: #7a82f0;
-  --rm-section-fill: rgba(184, 145, 42, .12);
-  --rm-section-line: rgba(184, 145, 42, .4);
+  --rm-ink: #eaf1ff;
+  --rm-edge: #8ea6ff;
+  --rm-section-fill: rgba(110, 160, 255, .10);
+  --rm-section-line: rgba(110, 160, 255, .35);
   --rm-grid: rgba(139, 147, 255, .1);
 }
 

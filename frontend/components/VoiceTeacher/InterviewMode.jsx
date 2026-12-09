@@ -8,6 +8,7 @@ import { LANGUAGES, speechSupport, createRecognition, useVoices, bestVoice, micE
 import robotCss from '../../../components/robot-classroom.css?inline';
 import interviewCss from '../../../components/interview-mode.css?inline';
 import RobotAvatar from './RobotAvatar.jsx';
+import LanguagePicker from './LanguagePicker.jsx';
 
 // Mock interview with the robot as the interviewer.
 //   setup -> question (read aloud + shown) -> you answer by voice or typing -> next question
@@ -77,12 +78,31 @@ export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpea
   const selectValue = cfg.other ? OTHER : roles.some((r) => r.name === cfg.role) ? cfg.role : '';
   return (
     <div className="iv-card iv-setup">
-      <div className="iv-robot iv-robot-lg">
-        <RobotAvatar state="idle" />
+      <svg className="iv-gooey-defs" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="iv-goo-filter">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="6" result="blur" />
+            <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo" />
+            <feComposite in="goo" in2="SourceGraphic" operator="atop" />
+          </filter>
+        </defs>
+      </svg>
+      <div className="iv-setup-intro">
+        <div className="iv-setup-copy">
+          <span className="iv-eyebrow"><span className="iv-live-dot" /> MOCK INTERVIEW</span>
+          <h2 className="iv-h">Interview practice</h2>
+          <p className="iv-sub">Build confidence with a role-specific mock interview and actionable feedback.</p>
+          <div className="iv-setup-benefits">
+            <span>Structured questions</span><span>Voice or text answers</span><span>Personalized review</span>
+          </div>
+        </div>
+        <div className="iv-setup-visual" aria-hidden="true">
+          <span className="iv-gooey-orb iv-orb-one" /><span className="iv-gooey-orb iv-orb-two" />
+          <span className="iv-gooey-orb iv-orb-three" /><span className="iv-gooey-core">AI</span>
+        </div>
       </div>
-      <h2 className="iv-h">Interview practice</h2>
-      <p className="iv-sub">I will ask you a few questions for the role you pick, like a real interviewer. At the end you get a score and feedback.</p>
 
+      <div className="iv-setup-form">
       <label className="iv-field">
         Role you are preparing for
         <select
@@ -108,7 +128,7 @@ export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpea
         </label>
       )}
 
-      <div className="iv-row">
+      <div className="iv-row iv-row-2">
         <label className="iv-field">
           Experience
           <select value={cfg.level} onChange={(e) => set({ level: e.target.value })}>
@@ -129,16 +149,11 @@ export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpea
             ))}
           </select>
         </label>
-        <label className="iv-field">
-          Language
-          <select value={cfg.lang} onChange={(e) => set({ lang: e.target.value })}>
-            {Object.entries(LANGUAGES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        </label>
+      </div>
+
+      <div className="iv-field iv-lang">
+        <span>Interview language</span>
+        <LanguagePicker value={cfg.lang} onChange={(lang) => set({ lang })} label="Interview language" />
       </div>
 
       {canSpeak && (
@@ -151,6 +166,7 @@ export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpea
         Start interview
       </button>
       <Messages error={error} needLogin={needLogin} pathname={pathname} />
+      </div>
     </div>
   );
 }
@@ -196,9 +212,18 @@ export function QuestionView({
   return (
     <div className="iv-card iv-ask">
       <div className="iv-progress" aria-label={`Question ${index} of ${total}`}>
-        <span>
-          Question {index} of {total}
-        </span>
+        <div className="iv-progress-top">
+          <span className="iv-step">
+            Question {index} <em>of {total}</em>
+          </span>
+          <span className={`iv-status${listening || speaking ? ' live' : ''}`} role="status">
+            <i className="iv-status-dot" aria-hidden="true" />
+            {label}
+          </span>
+        </div>
+        <div className="iv-meter" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={index - 1}>
+          <span style={{ width: `${Math.round(((index - 1) / total) * 100)}%` }} />
+        </div>
         <div className="iv-dots" aria-hidden="true">
           {Array.from({ length: total }, (_, i) => (
             <i key={i} className={i < index - 1 ? 'done' : i === index - 1 ? 'now' : ''}></i>
@@ -206,12 +231,9 @@ export function QuestionView({
         </div>
       </div>
 
-      <div className="iv-robot">
+      <div className={`iv-robot iv-robot-${state}`}>
         <RobotAvatar state={state} />
       </div>
-      <p className={`iv-status${listening || speaking ? ' live' : ''}`} role="status">
-        {label}
-      </p>
 
       <div className="iv-bubble">
         <p className="iv-who">Interviewer</p>
@@ -231,9 +253,13 @@ export function QuestionView({
           }}
           placeholder={support.stt ? 'Tap the mic and speak, or type your answer here…' : 'Type your answer here…'}
         />
+        <span className="iv-answer-meta">
+          <span>Tip: Ctrl + Enter to submit</span>
+          <span>{draft.length} / 2000</span>
+        </span>
       </label>
 
-      <div className="iv-actions">
+      <div className="iv-actions iv-actions-ask">
         {support.stt && (
           <button type="button" className={`iv-btn iv-mic${listening ? ' on' : ''}`} onClick={onMic} disabled={waiting} aria-pressed={listening}>
             {listening ? '■ Stop recording' : '🎤 Answer by voice'}
@@ -260,7 +286,7 @@ export function QuestionView({
 export function ReviewView({ review, turns, onAgain, onClose }) {
   return (
     <div className="iv-card iv-review">
-      <div className={`iv-score ${scoreClass(review.score)}`} aria-label={`Score ${review.score} out of 10`}>
+      <div className={`iv-score ${scoreClass(review.score)}`} style={{ '--pct': `${Math.max(0, Math.min(10, review.score)) * 10}%` }} aria-label={`Score ${review.score} out of 10`}>
         <strong>{review.score}</strong>
         <span>/ 10</span>
       </div>

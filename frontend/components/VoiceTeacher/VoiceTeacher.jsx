@@ -3,6 +3,7 @@ import { api } from '../../services/api.js';
 import { showError } from '../../utils/errors.js';
 import RobotClassroom from './RobotClassroom.jsx';
 import InterviewMode from './InterviewMode.jsx';
+import LanguagePicker from './LanguagePicker.jsx';
 import { LANGUAGES, speechSupport, createRecognition, useVoices, voicesFor, bestVoice, micErrorMessage } from '../../hooks/useSpeech.js';
 
 // Voice teacher shown under every roadmap. The card is only a launcher:
@@ -37,6 +38,23 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
   const [lang, setLang] = useState(prefs.lang);
   const [rate, setRate] = useState(prefs.rate);
   const [voiceURI, setVoiceURI] = useState(prefs.voiceURI);
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+  const speedRef = useRef(null);
+
+  // close the speed menu on outside click or Esc
+  useEffect(() => {
+    if (!speedMenuOpen) return undefined;
+    const onDown = (e) => {
+      if (speedRef.current && !speedRef.current.contains(e.target)) setSpeedMenuOpen(false);
+    };
+    const onKey = (e) => e.key === 'Escape' && setSpeedMenuOpen(false);
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [speedMenuOpen]);
 
   // lesson: { title, mode, segments } ; status: idle | loading | speaking | paused | done | listening | thinking
   const [lesson, setLesson] = useState(null);
@@ -523,11 +541,17 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
   return (
     <div className="vt-card" aria-labelledby="vt-title">
       <div className="vt-head">
-        <div>
-          <h2 id="vt-title" className="vt-title">
-            Voice teacher
-          </h2>
-          <p className="vt-sub">Don't feel like reading? Pick a topic and let the robot teacher explain it to you, then ask your doubts out loud.</p>
+        <div className="vt-head-main">
+          <span className="vt-badge" aria-hidden="true">
+            <span className="vt-badge-bot">🤖</span>
+            <span className="vt-wave"><i /><i /><i /><i /><i /></span>
+          </span>
+          <div>
+            <h2 id="vt-title" className="vt-title">
+              Voice teacher
+            </h2>
+            <p className="vt-sub">Don't feel like reading? Pick a topic and let the robot teacher explain it to you, then ask your doubts out loud.</p>
+          </div>
         </div>
         <span className={`vt-pill${speaking ? ' live' : ''}`} aria-live="polite">
           {status === 'speaking' && (lessonStreaming ? 'Preparing next part…' : 'Speaking…')}
@@ -539,6 +563,12 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
           {status === 'idle' && 'Ready'}
         </span>
       </div>
+
+      <ul className="vt-chips" aria-label="What you can do">
+        <li>🎧 Lessons in your language</li>
+        <li>🗣️ Ask doubts by voice</li>
+        <li>🎤 Mock interviews with a review</li>
+      </ul>
 
       {!support.tts && (
         <p className="field-error" role="alert">
@@ -557,26 +587,58 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
             ))}
           </select>
         </label>
-        <label className="vt-field">
-          Language
-          <select value={lang} onChange={(e) => changeLang(e.target.value)}>
-            {Object.entries(LANGUAGES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="vt-field">
-          Speed
-          <select value={rate} onChange={(e) => setRate(Number(e.target.value))}>
-            {RATES.map((r) => (
-              <option key={r} value={r}>
-                {r}x
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="vt-field vt-lang-field">
+          <span>Language</span>
+          <LanguagePicker value={lang} onChange={changeLang} />
+        </div>
+        <div className="vt-field vt-speed-field">
+          <span>Speed</span>
+          <div ref={speedRef} className={`vt-gooey${speedMenuOpen ? ' is-open' : ''}`}>
+            <svg className="vt-gooey-defs" aria-hidden="true" focusable="false">
+              <defs>
+                <filter id="vt-goo-filter" x="-100%" y="-300%" width="300%" height="500%" colorInterpolationFilters="sRGB">
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="blur" />
+                  <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7" result="goo" />
+                  <feComposite in="goo" in2="SourceGraphic" operator="atop" />
+                </filter>
+              </defs>
+            </svg>
+            {/* Layer 1: plain coloured blobs. Only these get the gooey filter, so they melt together. */}
+            <div className="vt-gooey-blobs" aria-hidden="true">
+              <span className="vt-blob vt-blob-trigger" />
+              {RATES.map((r, i) => (
+                <span key={r} className={`vt-blob vt-blob-${i + 1}${rate === r ? ' selected' : ''}`} />
+              ))}
+            </div>
+            {/* Layer 2: the real buttons with their text. No filter here, so the numbers stay sharp. */}
+            <div className="vt-gooey-items" role="group" aria-label="Choose speech speed">
+              {RATES.map((r, i) => (
+                <button
+                  type="button"
+                  key={r}
+                  tabIndex={speedMenuOpen ? 0 : -1}
+                  className={`vt-gooey-item vt-gooey-item-${i + 1}${rate === r ? ' selected' : ''}`}
+                  onClick={() => { setRate(r); setSpeedMenuOpen(false); }}
+                  aria-label={`Set speed to ${r} times`}
+                  aria-pressed={rate === r}
+                >
+                  {r}x
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="vt-gooey-trigger"
+              aria-expanded={speedMenuOpen}
+              aria-haspopup="true"
+              aria-label={speedMenuOpen ? 'Close speed options' : `Speech speed ${rate} times. Open speed options`}
+              onClick={() => setSpeedMenuOpen((open) => !open)}
+            >
+              <span className="vt-speed-value">{rate}x</span>
+              <span className="vt-speed-icon" aria-hidden="true">{speedMenuOpen ? '×' : '⌄'}</span>
+            </button>
+          </div>
+        </div>
         {voiceList.length > 1 && (
           <label className="vt-field">
             Voice
@@ -597,22 +659,31 @@ export default function VoiceTeacher({ slug, topics, openRequest, doneKeys, onMa
         </p>
       )}
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', marginTop: '0.4rem' }}>
-        <button type="button" className="quiz-button" onClick={openClassroom}>
-          🤖 {status === 'idle' || status === 'done' ? 'Start with the robot teacher' : 'Back to the robot teacher'}
+      <div className="vt-actions">
+        <button type="button" className="vt-action vt-action-teacher" onClick={openClassroom}>
+          <span className="vt-action-icon" aria-hidden="true">🤖</span>
+          <span className="vt-action-body">
+            <strong>{status === 'idle' || status === 'done' ? 'Start with the robot teacher' : 'Back to the robot teacher'}</strong>
+            <small>Lesson with subtitles. Ask your doubts out loud.</small>
+          </span>
+          <span className="vt-action-arrow" aria-hidden="true">→</span>
         </button>
         <button
           type="button"
-          className="vt-btn wide"
+          className="vt-action vt-action-interview"
           onClick={() => {
             stop(); // the teacher goes quiet while you practise
             setInterviewOpen(true);
           }}
         >
-          🎙️ Interview practice
+          <span className="vt-action-icon" aria-hidden="true">🎙️</span>
+          <span className="vt-action-body">
+            <strong>Interview practice</strong>
+            <small>Role-based questions, then a scored review.</small>
+          </span>
+          <span className="vt-action-arrow" aria-hidden="true">→</span>
         </button>
       </div>
-      <p className="res-note">The robot teaches the lesson with subtitles and answers your doubts. Interview practice asks you questions for a role and gives you feedback.</p>
 
       {error && (
         <p className="field-error" role="alert">
