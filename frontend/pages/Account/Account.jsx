@@ -64,6 +64,19 @@ function AccountContent({ user, leaving, onLogout }) {
   const { hash } = useLocation();
   const [streak, setStreak] = useState({ status: 'loading', data: null, error: '' });
   const [progress, setProgress] = useState({ status: 'loading', items: [], error: '' });
+  const [weak, setWeak] = useState({ status: 'loading', data: null });
+
+  /* ---- topics you are weakest at (from your practice-quiz answers) ---- */
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get('/me/weak-topics', { query: { limit: 6 } })
+      .then((payload) => !cancelled && setWeak({ status: 'ready', data: payload.data }))
+      .catch(() => !cancelled && setWeak({ status: 'error', data: null }));
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id]);
 
   /* ---- 🔥 streak ---- */
   useEffect(() => {
@@ -201,6 +214,35 @@ function AccountContent({ user, leaving, onLogout }) {
             </div>
           </dl>
         </div>
+
+        <h1 style={{ fontSize: '1.3rem', marginTop: 0 }}>Topics to revise</h1>
+        {weak.status === 'ready' && weak.data.topics.length === 0 && (
+          <p className="status-line" role="status">
+            {weak.data.answered
+              ? 'No weak topics yet. Answer a few more questions on a topic and it will show up here if you struggle.'
+              : 'Take a practice quiz on a roadmap and your weakest topics will show up here.'}
+          </p>
+        )}
+        {weak.status === 'ready' && weak.data.topics.length > 0 && (
+          <div className="progress-list" style={{ marginBottom: '1.5rem' }}>
+            {weak.data.topics.map((w) => (
+              <article className="progress-item" key={`${w.roadmapSlug}:${w.topicKey}`}>
+                <div className="head">
+                  <h3>
+                    <Link to={`/roadmap?slug=${encodeURIComponent(w.roadmapSlug)}`}>{w.topicLabel}</Link>
+                  </h3>
+                  <strong>{w.accuracy}%</strong>
+                </div>
+                <div className="progress-track" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={w.accuracy} aria-label={`${w.topicLabel} accuracy`}>
+                  <div className="progress-fill" style={{ width: `${w.accuracy}%` }}></div>
+                </div>
+                <p className="topics-done">
+                  {w.correct} of {w.answered} answers correct · {w.roadmapTitle}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
 
         <h1 id="progress-heading" style={{ fontSize: '1.3rem', marginTop: 0 }}>
           Your roadmap progress

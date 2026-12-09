@@ -8,6 +8,7 @@ import { hashPassword } from '../lib/password.js';
 import { seedResources } from './seed_resources.js';
 import { seedQuizzes } from './seed_quizzes.js';
 import { convertLayout } from '../lib/roadmapLayout.js';
+import { generateAllContent } from '../services/contentGenerator.js';
 
 /**
  * Static seed metadata (category / difficulty / tag facets used for
@@ -309,9 +310,13 @@ export function runSeed({ force = false } = {}) {
   const stats = seedRoadmaps({ force });
   const layoutStats = seedLayouts({ force });
   const resources = seedResources(); // YouTube + article links extracted from the content
-  const quizzes = seedQuizzes(); // sample MCQ quizzes
+  const quizzes = seedQuizzes(); // (inserts nothing unless given quizzes)
+  // MCQs + interview questions built from the roadmap content. Only on the first boot (or with --force):
+  // afterwards use `npm run seed:content` to add questions for new content.
+  const hasContent = query.get('SELECT COUNT(*) AS n FROM mcq_bank').n > 0;
+  const content = !hasContent || force ? generateAllContent() : { mcq: 0, interview: 0 };
   const adminId = seedAdmin();
-  return { ...stats, ...layoutStats, ...resources, quizzes: quizzes.quizzes, questions: quizzes.questions, adminId };
+  return { ...stats, ...layoutStats, ...resources, quizzes: quizzes.quizzes, questions: quizzes.questions, mcq: content.mcq, interview: content.interview, adminId };
 }
 
 // CLI: npm run seed [-- --force]
@@ -326,6 +331,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log(
     `Resources added: ${result.resources}; quizzes added: ${result.quizzes} (${result.questions} questions).`,
   );
+  console.log(`Practice MCQs added: ${result.mcq}; interview questions added: ${result.interview}.`);
   console.log(`Layouts stored: ${result.layouts}; layout-only topics added: ${result.layoutTopicsAdded}.`);
   if (result.adminId) console.log(`Created admin user "${config.adminUsername}".`);
 }

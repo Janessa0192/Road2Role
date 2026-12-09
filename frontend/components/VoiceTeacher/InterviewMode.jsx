@@ -8,13 +8,13 @@ import { LANGUAGES, speechSupport, createRecognition, useVoices, bestVoice, micE
 import robotCss from '../../../components/robot-classroom.css?inline';
 import interviewCss from '../../../components/interview-mode.css?inline';
 import RobotAvatar from './RobotAvatar.jsx';
-import LanguagePicker from './LanguagePicker.jsx';
 
 // Mock interview with the robot as the interviewer.
 //   setup -> question (read aloud + shown) -> you answer by voice or typing -> next question
 //   ... -> review (score, strengths, what to improve, tips, feedback for every question)
-// The server writes the questions and the review (/interview/*); it is stateless, so the
-// transcript so far is sent with every answer. Practice mode: nothing is stored.
+// The questions come from the database (built from the roadmap notes) and the review compares your
+// answers with the stored model answers (/interview/*). The server is stateless, so the transcript
+// so far is sent with every answer. Practice mode: nothing is stored.
 const STYLES = [robotCss, interviewCss];
 const unwrap = (res) => res?.data ?? res;
 const SKIPPED = '(skipped)';
@@ -25,40 +25,26 @@ const LEVELS = [
   { id: 'mid', label: '3-5 years' },
 ];
 const TOTALS = [5, 8];
-const OTHER = '__other__'; // the "Other (type your own)" choice in the role dropdown
-
-/** "Data Analyst Roadmap" -> "Data Analyst" (a few role roadmaps carry the word in their title). */
-const roleName = (title) => String(title || '').replace(/\s+roadmap$/i, '').trim();
-
-/** The site's own role roadmaps (Frontend, Backend, DevOps ...) for the role dropdown: [{ slug, name }]. */
-function useRoleOptions() {
-  const [roles, setRoles] = useState([]);
+/** Roadmaps that have enough interview questions: [{ slug, name }]. */
+function useRoadmapOptions() {
+  const [roadmaps, setRoadmaps] = useState([]);
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let alive = true;
     api
-      .get('/roadmaps', { query: { category: 'role', limit: 100 } })
+      .get('/interview/roadmaps')
       .then((res) => {
         if (!alive) return;
-        const list = (res?.data ?? []).map((r) => ({ slug: r.slug, name: roleName(r.title) })).filter((r) => r.name);
-        setRoles(list.sort((a, b) => a.name.localeCompare(b.name)));
+        const list = (res?.data ?? []).map((r) => ({ slug: r.slug, name: String(r.name).replace(/\s+roadmap$/i, '').trim() }));
+        setRoadmaps(list);
       })
-      .catch(() => {}) // no list -> the dropdown falls back to typing the role
+      .catch(() => {}) // no list -> the dropdown stays empty and shows a message
       .finally(() => alive && setLoaded(true));
     return () => {
       alive = false;
     };
   }, []);
-  return { roles, loaded };
-}
-
-/** "frontend" -> "Frontend", "full-stack" -> "Full Stack": a starting point for the role box. */
-export function roleFromSlug(slug) {
-  return String(slug || '')
-    .split(/[-_\s]+/)
-    .filter(Boolean)
-    .map((w) => w[0].toUpperCase() + w.slice(1))
-    .join(' ');
+  return { roadmaps, loaded };
 }
 
 /** Which of the robot's four animations matches what is happening. */
@@ -73,9 +59,8 @@ const scoreClass = (n) => (n >= 7 ? 'good' : n >= 4 ? 'ok' : 'low');
 
 /* ------------------------------------------------------------------ views -- */
 
-export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpeak, onStart, error, needLogin, pathname }) {
+export function SetupView({ cfg, setCfg, roadmaps = [], loaded = true, canSpeak, onStart, error, needLogin, pathname }) {
   const set = (patch) => setCfg((c) => ({ ...c, ...patch }));
-  const selectValue = cfg.other ? OTHER : roles.some((r) => r.name === cfg.role) ? cfg.role : '';
   return (
     <div className="iv-card iv-setup">
       <svg className="iv-gooey-defs" aria-hidden="true" focusable="false">
@@ -98,35 +83,24 @@ export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpea
         </div>
         <div className="iv-setup-visual" aria-hidden="true">
           <span className="iv-gooey-orb iv-orb-one" /><span className="iv-gooey-orb iv-orb-two" />
-          <span className="iv-gooey-orb iv-orb-three" /><span className="iv-gooey-core">AI</span>
+          <span className="iv-gooey-orb iv-orb-three" /><span className="iv-gooey-core">Q&amp;A</span>
         </div>
       </div>
 
       <div className="iv-setup-form">
       <label className="iv-field">
-        Role you are preparing for
-        <select
-          value={selectValue}
-          disabled={!rolesLoaded}
-          onChange={(e) => (e.target.value === OTHER ? set({ other: true, role: '' }) : set({ other: false, role: e.target.value }))}
-        >
+        Roadmap you are preparing for
+        <select value={cfg.roadmap} disabled={!loaded} onChange={(e) => set({ roadmap: e.target.value })}>
           <option value="" disabled>
-            {rolesLoaded ? 'Choose a role…' : 'Loading roles…'}
+            {loaded ? (roadmaps.length ? 'Choose a roadmap…' : 'No interview questions yet') : 'Loading roadmaps…'}
           </option>
-          {roles.map((r) => (
-            <option key={r.slug} value={r.name}>
+          {roadmaps.map((r) => (
+            <option key={r.slug} value={r.slug}>
               {r.name}
             </option>
           ))}
-          <option value={OTHER}>Other (type your own)…</option>
         </select>
       </label>
-      {cfg.other && (
-        <label className="iv-field">
-          Your role
-          <input type="text" value={cfg.role} maxLength={80} autoFocus onChange={(e) => set({ role: e.target.value })} placeholder="e.g. Python Developer" />
-        </label>
-      )}
 
       <div className="iv-row iv-row-2">
         <label className="iv-field">
@@ -151,18 +125,13 @@ export function SetupView({ cfg, setCfg, roles = [], rolesLoaded = true, canSpea
         </label>
       </div>
 
-      <div className="iv-field iv-lang">
-        <span>Interview language</span>
-        <LanguagePicker value={cfg.lang} onChange={(lang) => set({ lang })} label="Interview language" />
-      </div>
-
       {canSpeak && (
         <label className="iv-check">
           <input type="checkbox" checked={cfg.speak} onChange={(e) => set({ speak: e.target.checked })} /> Read the questions aloud
         </label>
       )}
 
-      <button type="button" className="iv-primary" onClick={onStart} disabled={cfg.role.trim().length < 2}>
+      <button type="button" className="iv-primary" onClick={onStart} disabled={!cfg.roadmap}>
         Start interview
       </button>
       <Messages error={error} needLogin={needLogin} pathname={pathname} />
@@ -357,8 +326,8 @@ function InterviewScreen({ slug, onClose }) {
   const voices = useVoices();
 
   const [phase, setPhase] = useState('setup'); // setup | asking | review
-  const { roles, loaded: rolesLoaded } = useRoleOptions();
-  const [cfg, setCfg] = useState({ role: '', other: false, level: 'fresher', total: 5, lang: 'en', speak: support.tts });
+  const { roadmaps, loaded: roadmapsLoaded } = useRoadmapOptions();
+  const [cfg, setCfg] = useState({ roadmap: '', level: 'fresher', total: 5, lang: 'en', speak: support.tts });
   const [turns, setTurns] = useState([]); // answered: [{ question, answer }]
   const [question, setQuestion] = useState('');
   const [draft, setDraft] = useState('');
@@ -369,16 +338,11 @@ function InterviewScreen({ slug, onClose }) {
   const [error, setError] = useState('');
   const [needLogin, setNeedLogin] = useState(false);
 
-  // once the roles are in: preselect this roadmap's role; if there is no list at all, let the user type
+  // once the roadmaps are in: preselect the roadmap the learner is on (if it has interview questions)
   useEffect(() => {
-    if (!rolesLoaded) return;
-    const match = roles.find((r) => r.slug === slug);
-    setCfg((c) => {
-      if (c.role || c.other) return c; // the user already chose
-      if (match) return { ...c, role: match.name };
-      return roles.length ? c : { ...c, other: true, role: roleFromSlug(slug) };
-    });
-  }, [rolesLoaded, roles, slug]);
+    if (!roadmapsLoaded) return;
+    setCfg((c) => (c.roadmap || !roadmaps.some((r) => r.slug === slug) ? c : { ...c, roadmap: slug }));
+  }, [roadmapsLoaded, roadmaps, slug]);
 
   const runRef = useRef(0);
   const recRef = useRef(null);
@@ -448,7 +412,7 @@ function InterviewScreen({ slug, onClose }) {
     setTurns([]);
     setDraft('');
     try {
-      const res = unwrap(await api.post('/interview/start', { role: cfg.role.trim(), level: cfg.level, lang: cfg.lang, total: cfg.total }));
+      const res = unwrap(await api.post('/interview/start', { roadmap: cfg.roadmap, level: cfg.level, total: cfg.total }));
       setQuestion(res.question);
       if (cfg.speak) speakQuestion(res.question);
     } catch (e) {
@@ -467,7 +431,7 @@ function InterviewScreen({ slug, onClose }) {
     setWaiting(true);
     try {
       const res = unwrap(
-        await api.post('/interview/answer', { role: cfg.role.trim(), level: cfg.level, lang: cfg.lang, total: cfg.total, turns, question, answer }),
+        await api.post('/interview/answer', { roadmap: cfg.roadmap, level: cfg.level, total: cfg.total, turns, question, answer }),
       );
       const done = [...turns, { question, answer }];
       setTurns(done);
@@ -537,11 +501,11 @@ function InterviewScreen({ slug, onClose }) {
           <button type="button" className="iv-icon" onClick={onClose} aria-label="Close interview practice">
             ✕
           </button>
-          <h2 className="iv-title">{phase === 'setup' ? 'Interview practice' : `Interview: ${cfg.role}`}</h2>
+          <h2 className="iv-title">{phase === 'setup' ? 'Interview practice' : `Interview: ${roadmaps.find((r) => r.slug === cfg.roadmap)?.name || ''}`}</h2>
         </header>
 
         {phase === 'setup' && (
-          <SetupView cfg={cfg} setCfg={setCfg} roles={roles} rolesLoaded={rolesLoaded} canSpeak={support.tts} onStart={start} error={error} needLogin={needLogin} pathname={pathname} />
+          <SetupView cfg={cfg} setCfg={setCfg} roadmaps={roadmaps} loaded={roadmapsLoaded} canSpeak={support.tts} onStart={start} error={error} needLogin={needLogin} pathname={pathname} />
         )}
         {phase === 'asking' && (
           <QuestionView

@@ -179,3 +179,24 @@ npm run migrate
 
 Conventions: additive-only in production (new tables/columns first, backfill, then switch);
 `DROP`/narrowing changes ship as a follow-up migration after old writers are gone.
+
+## 7. Content-driven learning tables (migration 010)
+
+Practice MCQs, interview questions and voice lessons are **built from the roadmap content already in the database**.
+No AI is called at run time.
+
+| Table | Purpose |
+|-------|---------|
+| `mcq_bank` | practice MCQs (4 options, correct index, explanation). Built by `services/contentGenerator.js` |
+| `mcq_answers` | every answer a learner gives; feeds the "topics to revise" view (`GET /me/weak-topics`) |
+| `interview_questions` | question + model answer + level. Sources: curated Q&A (`src/data/question-groups`) and the topic text |
+| `teacher_lessons` | the spoken lesson of a topic, built once from a fixed template and re-used |
+
+How the MCQs are made (fixed rules, same input always gives the same questions): a clean sentence of a topic becomes a
+question. If the topic name is in the sentence it is hidden ("Fill in the blank"), otherwise the question is "Which topic
+does this describe?". The three wrong options are other topic names of the same roadmap (two from the neighbourhood of the
+topic in the diagram). Topics whose stored name does not match their own text are skipped, so a question never has a wrong
+answer.
+
+`is_active = 0` means *hidden by an admin*. Hidden rows stay in the table, so re-running the generator
+(`npm run seed:content`) never brings them back. Run it any time after adding roadmap content.

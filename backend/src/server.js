@@ -16,6 +16,9 @@ if (!result.skipped) {
 if (result.resources || result.quizzes) {
   console.log(`[seed] ${result.resources} resources, ${result.quizzes} quizzes`);
 }
+if (result.mcq || result.interview) {
+  console.log(`[seed] ${result.mcq} practice MCQs, ${result.interview} interview questions`);
+}
 if (result.adminId) {
   console.log(`[seed] created admin user "${config.adminUsername}" (${config.adminEmail})`);
 }

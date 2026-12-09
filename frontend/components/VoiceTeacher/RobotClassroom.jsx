@@ -239,7 +239,6 @@ export function ClassroomView({
 
           {!support.stt && <p className="rc-note">Voice questions need Chrome, Edge or Safari. You can type your doubt instead.</p>}
           {!support.tts && <p className="rc-note bad">This browser cannot speak out loud. Use the latest Chrome, Edge or Safari. The subtitles still show the lesson.</p>}
-          {lessonMode === 'basic' && <p className="rc-note">Basic mode: the teacher reads this topic&apos;s notes aloud. Smart explanations and doubt-solving need an AI key on the server.</p>}
           {needLogin && (
             <p className="rc-note bad" role="alert">
               Please <Link to={`/login?next=${encodeURIComponent(pathname)}`}>sign in</Link> to ask the teacher your doubts.

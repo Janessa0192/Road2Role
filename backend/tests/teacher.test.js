@@ -1,132 +1,77 @@
-import { afterEach, beforeEach, describe, it, expect, beforeAll, vi } from 'vitest';
-import { setupTestApp, client, adminCreds } from './helpers.js';
-import config from '../src/config.js';
+import { beforeAll, describe, expect, it } from 'vitest';
+import request from 'supertest';
+import { setupTestApp, seedContentFixture, signedInUser } from './helpers.js';
+import { query } from '../src/db/index.js';
 import { cache } from '../src/lib/cache.js';
-import { takeStreamSegments, toSpeakable, toSegments } from '../src/routes/v1/teacher.js';
-import { isAiConfigured } from '../src/services/llm.js';
+import { buildSegments } from '../src/services/lessons.js';
 
-// AI responses are mocked when a provider key is configured; tests never call external services.
-
-describe('voice teacher API', () => {
+describe('voice teacher API (lessons built from the topic text, no AI)', () => {
   let app;
-  const originalFetch = globalThis.fetch;
+  let user;
+  const slug = 'webbasics';
 
-  beforeAll(() => {
+  beforeAll(async () => {
     app = setupTestApp();
+    seedContentFixture(slug);
+    user = await signedInUser(app, 'student');
   });
 
-  beforeEach(() => {
-    cache.clear();
+  it('reports that it runs on roadmap content', async () => {
+    const res = await request(app).get('/api/v1/teacher/status').expect(200);
+    expect(res.body.data).toEqual({ ai: false, source: 'roadmap-content' });
   });
 
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
-  });
-
-  function mockAiResponse(text, streaming = false) {
-    const body = config.aiProvider === 'gemini'
-      ? streaming
-        ? `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\ndata: [DONE]\n\n`
-        : JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })
-      : config.aiProvider === 'groq'
-        ? streaming
-          ? `data: ${JSON.stringify({ choices: [{ delta: { content: text } }] })}\n\ndata: [DONE]\n\n`
-          : JSON.stringify({ choices: [{ message: { content: text } }] })
-        : streaming
-          ? `event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text } })}\n\n`
-          : JSON.stringify({ content: [{ type: 'text', text }] });
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(body, {
-        headers: { 'content-type': streaming ? 'text/event-stream' : 'application/json' },
-      }),
-    );
-  }
-
-  it('streams lesson segments as NDJSON', async () => {
-    if (isAiConfigured()) mockAiResponse('First sentence. Second one.', true);
-    const res = await client(app)
-      .get('/api/v1/teacher/lesson?roadmap=frontend&topic=100-internet&stream=true')
-      .expect(200);
-    const events = res.text.trim().split('\n').map((line) => JSON.parse(line));
-    expect(events[0]).toMatchObject({ type: 'meta', lesson: { topic: '100-internet' } });
-    expect(events.some((event) => event.type === 'segment')).toBe(true);
-    expect(events[events.length - 1].type).toBe('done');
-  });
-
-  it('reports whether AI is configured', async () => {
-    const res = await client(app).get('/api/v1/teacher/status').expect(200);
-    expect(res.body.data.ai).toBe(isAiConfigured());
-  });
-
-  it('returns a lesson split into speakable segments', async () => {
-    if (isAiConfigured()) {
-      mockAiResponse('Internet connects devices. It moves information.\n\nNetworks carry that information.');
-    }
-    const res = await client(app).get('/api/v1/teacher/lesson?roadmap=frontend&topic=100-internet').expect(200);
+  it('builds a lesson from the topic own text and saves it in the database', async () => {
+    const res = await request(app).get('/api/v1/teacher/lesson').query({ roadmap: slug, topic: '100-html' }).expect(200);
     const lesson = res.body.data;
-    expect(lesson.mode).toBe(isAiConfigured() ? 'ai' : 'basic');
-    expect(lesson.title).toBe('Internet');
-    expect(lesson.segments.length).toBeGreaterThan(1);
-    expect(lesson.segments[0]).toContain('Internet');
-    // nothing the voice would read out as markup
-    expect(lesson.segments.join(' ')).not.toMatch(/[#*`]/);
+    expect(lesson.mode).toBe('content');
+    expect(lesson.segments[0]).toMatch(/learn about HTML/);
+    expect(lesson.segments.join(' ')).toContain('HyperText Markup Language');
+    expect(lesson.segments.at(-1)).toMatch(/ask me/i);
+    expect(query.get('SELECT COUNT(*) AS n FROM teacher_lessons WHERE roadmap_slug = ? AND topic_key = ?', slug, '100-html').n).toBe(1);
+
+    // served from the saved copy after the memory cache is gone
+    cache.clear();
+    const again = await request(app).get('/api/v1/teacher/lesson').query({ roadmap: slug, topic: '100-html' }).expect(200);
+    expect(again.body.data.segments).toEqual(lesson.segments);
   });
 
-  it('404s for an unknown roadmap or topic', async () => {
-    await client(app).get('/api/v1/teacher/lesson?roadmap=nope&topic=x').expect(404);
-    await client(app).get('/api/v1/teacher/lesson?roadmap=frontend&topic=999-missing').expect(404);
+  it('streams the lesson as NDJSON (meta, segments, done)', async () => {
+    const res = await request(app).get('/api/v1/teacher/lesson').query({ roadmap: slug, topic: '101-css', stream: true }).expect(200);
+    const events = res.text.trim().split('\n').map((l) => JSON.parse(l));
+    expect(events[0].type).toBe('meta');
+    expect(events.filter((e) => e.type === 'segment').length).toBeGreaterThan(2);
+    expect(events.at(-1).type).toBe('done');
   });
 
-  it('validates the query', async () => {
-    await client(app).get('/api/v1/teacher/lesson?roadmap=frontend').expect(400);
-    await client(app).get('/api/v1/teacher/lesson?roadmap=frontend&topic=100-internet&lang=xx').expect(400);
+  it('404 for an unknown topic or roadmap, 400 for another language', async () => {
+    await request(app).get('/api/v1/teacher/lesson').query({ roadmap: slug, topic: 'zzz' }).expect(404);
+    await request(app).get('/api/v1/teacher/lesson').query({ roadmap: 'zzz', topic: '100-html' }).expect(404);
+    await request(app).get('/api/v1/teacher/lesson').query({ roadmap: slug, topic: '100-html', lang: 'hi' }).expect(400);
   });
 
-  it('needs a login to ask a doubt, and the AI key to answer it', async () => {
-    const body = { roadmap: 'frontend', topic: '100-internet', question: 'What is DNS?' };
-    await client(app).post('/api/v1/teacher/ask').send(body).expect(401);
-
-    const admin = client(app);
-    await admin.post('/api/v1/auth/login').send(adminCreds).expect(200);
-    if (isAiConfigured()) {
-      mockAiResponse('DNS translates website names into network addresses.');
-      const res = await admin.post('/api/v1/teacher/ask').send(body).expect(200);
-      expect(res.body.data.answer).toContain('DNS');
-
-      mockAiResponse('DNS maps website names to network addresses.', true);
-      const streamed = await admin.post('/api/v1/teacher/ask').send({ ...body, stream: true }).expect(200);
-      const events = streamed.text.trim().split('\n').map((line) => JSON.parse(line));
-      expect(events.some((event) => event.type === 'segment')).toBe(true);
-      expect(events[events.length - 1]).toMatchObject({
-        type: 'done',
-        answer: 'DNS maps website names to network addresses.',
-      });
-    } else {
-      const res = await admin.post('/api/v1/teacher/ask').send(body).expect(503);
-      expect(res.body.error.code).toBe('ai_not_configured');
-      await admin.post('/api/v1/teacher/ask').send({ ...body, stream: true }).expect(503);
-    }
-  });
-});
-
-describe('text helpers', () => {
-  it('releases complete streamed sentences immediately and flushes the final fragment', () => {
-    const state = { buffer: '' };
-    expect(takeStreamSegments(state, 'First sentence. Second one')).toEqual(['First sentence.']);
-    expect(takeStreamSegments(state, '', true)).toEqual(['Second one']);
+  it('answers a doubt from the roadmap content', async () => {
+    const res = await user.post('/api/v1/teacher/ask').send({ roadmap: slug, topic: '100-html', question: 'What is DNS?' }).expect(200);
+    expect(res.body.data.topic.title).toBe('DNS');
+    expect(res.body.data.answer).toMatch(/domain names/i);
   });
 
-  it('turns markdown into plain speech', () => {
-    const md = '# Title\n\nSome **bold** text with a [link](https://x.dev).\n\n- one\n- two\n\n```js\nconst a = 1;\n```';
-    const out = toSpeakable(md);
-    expect(out).toContain('Some bold text with a link.');
-    expect(out).not.toMatch(/[#*`\[\]]|https|const a/);
+  it('says so when the content has no answer, and needs login', async () => {
+    const res = await user.post('/api/v1/teacher/ask').send({ roadmap: slug, topic: '100-html', question: 'How do penguins fly?' }).expect(200);
+    expect(res.body.data.topic).toBeNull();
+    expect(res.body.data.answer).toMatch(/could not find/i);
+    await request(app).post('/api/v1/teacher/ask').send({ roadmap: slug, topic: '100-html', question: 'What is DNS?' }).expect(401);
   });
 
-  it('groups sentences into short segments', () => {
-    const text = Array.from({ length: 12 }, (_, i) => `This is sentence number ${i + 1} of the lesson.`).join(' ');
-    const segs = toSegments(text);
-    expect(segs.length).toBeGreaterThan(1);
-    expect(segs.every((s) => s.length <= 300)).toBe(true);
+  it('buildSegments mentions sub-topics and resources', () => {
+    const s = buildSegments({
+      roadmapTitle: 'Web',
+      title: 'HTML',
+      overview: 'HTML structures pages.',
+      resources: [{ type: 'video' }, { type: 'article' }],
+      children: ['Forms', 'Tables'],
+    });
+    expect(s.join(' ')).toContain('Forms and Tables'.replace(' and ', ', and '));
+    expect(s.join(' ')).toMatch(/2 free resources, including 1 video/);
   });
 });
