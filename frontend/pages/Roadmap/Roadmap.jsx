@@ -38,9 +38,9 @@ export default function Roadmap() {
   return (
     <>
       <main id="main" className="container">
-        <p className="breadcrumbs">
+        {/* <p className="breadcrumbs">
           <Link to="/">← All roadmaps</Link>
-        </p>
+        </p> */}
         {slug ? (
           <RoadmapContent key={slug} slug={slug} />
         ) : (
