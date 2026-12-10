@@ -238,3 +238,25 @@
   .vt-badge-bot { font-size: 1.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { .vt-badge-bot, .vt-wave i { animation: none; } .vt-wave i { height: 60%; } }
+
+
+/* ---------- Match the "Test yourself" card ---------- */
+.vt-card {
+  position: relative; border: 1px solid var(--border); border-radius: 28px;
+  background:
+    radial-gradient(240px 200px at 96% 12%, rgba(139, 123, 222, .24), transparent 70%),
+    linear-gradient(150deg, var(--surface) 0%, color-mix(in srgb, #8b7bde 11%, var(--surface)) 100%);
+  box-shadow: 0 14px 40px rgba(30, 45, 90, .08);
+}
+.vt-card::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 28px 28px 0 0;
+  background: linear-gradient(90deg, #86d0cc, #809cea);
+}
+.vt-action-teacher {
+  border: 0; border-radius: 999px; color: #fff; background: linear-gradient(100deg, #708ee0, #8b7bde);
+  box-shadow: 0 12px 26px rgba(112, 142, 224, .38);
+}
+.vt-action-teacher:hover { color: #fff; background: linear-gradient(100deg, #708ee0, #8b7bde); filter: brightness(1.06); }
+.vt-card { --accent: #4f46e5; --accent-soft: #eef2ff; --accent-strong: #4338ca; }
+[data-theme="dark"] .vt-card { --accent: #8b93ff; --accent-soft: #23284d; --accent-strong: #c7d2fe; }
+.vt-badge { background: linear-gradient(100deg, #708ee0, #8b7bde); }
